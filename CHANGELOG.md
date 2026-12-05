@@ -6,6 +6,12 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-05
+
+### Security
+
+- Keep HTTP response bodies and raw parsing errors out of SDK logs.
+
 ## [0.1.10] - 2026-10-21
 
 ### Fixed

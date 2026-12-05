@@ -96,7 +96,7 @@ class _FakeAsyncCallable:
 async def test_sdk_exports_public_symbols():
     """The SDK should expose a clean public surface."""
     assert auth_header_value("token") == "Bearer token"
-    assert __version__ == "0.1.10"
+    assert __version__ == "0.1.11"
 
 
 async def test_authenticate_returns_typed_token():
@@ -721,3 +721,36 @@ async def test_websocket_connect_or_raise_uses_typed_exception():
         pass
     else:
         raise AssertionError("Expected HomelyWebSocketError")
+
+
+async def test_home_error_does_not_log_response_content(caplog):
+    """Home failures should log HTTP status without copying the response body."""
+    marker = "synthetic-private-home-value"
+    client = HomelyClient(
+        _FakeSession(get_response=_FakeResponse(status=503, text_data=marker))
+    )
+
+    with caplog.at_level("DEBUG", logger="homely.client"):
+        assert await client.get_home_data_with_status("token", "loc-1") == (None, 503)
+
+    assert "status=503" in caplog.text
+    assert marker not in caplog.text
+
+
+async def test_malformed_token_does_not_log_response_values(caplog):
+    """Malformed credential payloads should log metadata without raw values."""
+    marker = "synthetic-private-auth-value"
+    client = HomelyClient(
+        _FakeSession(
+            post_response=_FakeResponse(
+                status=200,
+                json_exc=ValueError(marker),
+            )
+        )
+    )
+
+    with caplog.at_level("DEBUG", logger="homely.client"):
+        result = await client.fetch_token_details("user", "password")
+
+    assert result.reason == "invalid_json"
+    assert marker not in caplog.text
