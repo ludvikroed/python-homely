@@ -39,7 +39,7 @@ def auth_header_value(token: str | None) -> str:
 
 
 def _response_preview(payload: Any) -> str:
-    """Return a short safe preview of a response payload for exceptions."""
+    """Return a short preview of a response payload for exceptions."""
     text = repr(payload)
     if len(text) <= 200:
         return text
@@ -61,10 +61,7 @@ def _text_preview(text: str | None) -> str | None:
 
 def _error_detail(err: BaseException) -> str:
     """Return a compact detail string for logs and typed results."""
-    detail = str(err).strip()
-    if detail:
-        return detail
-    return err.__class__.__name__
+    return type(err).__name__
 
 
 def _coarse_token_reason(reason: TokenFailureReason | None) -> str | None:
@@ -317,7 +314,11 @@ class HomelyClient:
         try:
             return _text_preview(await response.text())
         except (TypeError, ValueError, UnicodeDecodeError) as err:
-            _LOGGER.debug("Could not read response text status=%s: %s", response.status, err)
+            _LOGGER.debug(
+                "Could not read response text status=%s: %s",
+                response.status,
+                _error_detail(err),
+            )
             return None
 
     def _raise_token_endpoint_failure(
@@ -366,7 +367,7 @@ class HomelyClient:
                         _LOGGER.debug(
                             "Locations fetch returned invalid JSON status=%s: %s",
                             response.status,
-                            err,
+                            _error_detail(err),
                         )
                         return None, response.status
                     if not isinstance(parsed, list):
@@ -382,7 +383,7 @@ class HomelyClient:
                 _LOGGER.debug("Locations fetch failed with status=%s", response.status)
                 return None, response.status
         except (aiohttp.ClientError, TimeoutError) as err:
-            _LOGGER.debug("Locations fetch network error: %s", err)
+            _LOGGER.debug("Locations fetch network error: %s", _error_detail(err))
             return None, None
 
     async def get_locations(self, token: str) -> list[dict[str, Any]] | None:
@@ -433,7 +434,7 @@ class HomelyClient:
                             "status=%s location_id=%s: %s",
                             response.status,
                             _log_identifier(location_id),
-                            err,
+                            _error_detail(err),
                         )
                         return None, response.status
                     if not isinstance(parsed, dict):
@@ -446,25 +447,17 @@ class HomelyClient:
                         )
                         return None, response.status
                     return parsed, response.status
-                retry_after = response.headers.get("Retry-After")
-                try:
-                    body = await response.text()
-                except Exception:
-                    body = "<unreadable>"
                 _LOGGER.debug(
-                    "Location data fetch failed with status=%s location_id=%s "
-                    "retry_after=%s body=%s",
+                    "Location data fetch failed with status=%s location_id=%s",
                     response.status,
                     _log_identifier(location_id),
-                    retry_after,
-                    body[:500] if body else None,
                 )
                 return None, response.status
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug(
                 "Location data fetch network error location_id=%s: %s",
                 _log_identifier(location_id),
-                err,
+                _error_detail(err),
             )
             return None, None
 
